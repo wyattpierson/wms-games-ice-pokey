@@ -1,7 +1,12 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}), headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+// Keep real texture keys while making portrait assertions independent of the network.
+await page.route('https://raw.githubusercontent.com/**', route => route.fulfill({
+  contentType: 'image/png',
+  body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=', 'base64'),
+}));
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 try {

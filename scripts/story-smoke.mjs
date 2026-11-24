@@ -2,8 +2,9 @@
 // Usage: node scripts/story-smoke.mjs http://127.0.0.1:5173
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}), headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+await page.route('https://raw.githubusercontent.com/**', route => route.abort());
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 try {

@@ -28,9 +28,31 @@ export interface MetaState {
   yearStartingBestTowerFloor: number;
 }
 const fresh = (): MetaState => ({ story: freshStoryProgress(), bracket: null, starter: null, starterXp: { larvitar: 0, gible: 0, bagon: 0 }, currency: 0, unlocked: [], flags: [], totalRuns: 0, totalMatches: 0, towerFloor: 0, selectedZoneId: 'coastal', starterBonusHp: 0, daysRemaining: YEAR_LENGTH_DAYS, seasonYear: 1, yearStarted: false, activeIslandId: null, islandResources: { coastal: 0, haunted: 0, summit: 0, abyss: 0 }, everEnteredZones: [], zoneBossWins: { coastal: 0, haunted: 0, summit: 0, abyss: 0 }, bestTowerFloor: 0, previousYearTowerFloor: 0, yearStartingBestTowerFloor: 0 });
+/** Keep only known fields with the same primitive shape as the defaults. */
+function withDefaults<T extends object>(defaults: T, raw: unknown): T {
+  const input = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
+    const value = input[key];
+    if (Array.isArray(fallback)) return [key, Array.isArray(value) ? value.filter(v => typeof v === 'string') : fallback];
+    if (fallback && typeof fallback === 'object') return [key, withDefaults(fallback, value)];
+    if (typeof fallback === 'number') return [key, typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback];
+    return [key, typeof value === typeof fallback ? value : fallback];
+  })) as T;
+}
+
 function load(): MetaState {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const v = withDefaults(fresh(), raw);
+    v.starter = ['larvitar', 'gible', 'bagon'].includes(raw?.starter) ? raw.starter : null;
+    v.activeIslandId = typeof raw?.activeIslandId === 'string' ? raw.activeIslandId : null;
+    const bracket = raw?.bracket;
+    v.bracket = bracket && Number.isInteger(bracket.year) && bracket.year >= 1
+      && Number.isInteger(bracket.completed) && bracket.completed >= 0 && bracket.completed <= 4
+      && typeof bracket.rivalUpgraded === 'boolean' && Array.isArray(bracket.rounds)
+      && bracket.rounds.length === 4 && bracket.rounds.every((round: unknown, i: number) =>
+        Array.isArray(round) && round.length === 16 / 2 ** i && round.every(id => typeof id === 'string')) ? bracket : null;
+    v.seasonYear = Math.max(1, Math.floor(v.seasonYear));
     if (v && v.starterXp && Array.isArray(v.unlocked) && Array.isArray(v.flags)) {
       const defaults = fresh();
       const flags = v.flags as string[];

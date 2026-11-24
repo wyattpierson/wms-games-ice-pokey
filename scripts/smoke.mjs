@@ -6,11 +6,12 @@ import { chromium } from 'playwright';
 
 const url = process.argv[2] ?? 'http://localhost:5173/';
 const browser = await chromium.launch({
-  channel: 'chrome',
+  ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   headless: true,
   args: ['--no-sandbox', '--disable-gpu'],
 });
 const page = await browser.newPage();
+await page.route('https://raw.githubusercontent.com/**', route => route.abort());
 const errors = [];
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text());
@@ -42,17 +43,23 @@ await page.goto(url, { waitUntil: 'networkidle' });
 check('title scene is active', await waitForScene('TitleScene'));
 await page.waitForTimeout(300);
 
-// 2. Enter = NEW RUN → archipelago map.
+// Select a real starter and team name, then explicitly skip the optional drills.
 await page.keyboard.press('Enter');
-check('zone map after NEW RUN', await waitForScene('ZoneSelectScene'));
-await page.waitForTimeout(300);
-
-// 3. Digit 1 visits the Coastal Circuit (60 days), then Digit 1 selects its first opponent (20 days).
+check('starter selection', await waitForScene('StarterSelectScene'));
 await page.keyboard.press('Digit1');
-check('opponent select after visiting island', await waitForScene('OpponentSelectScene'));
-await page.keyboard.press('Digit1');
+await page.keyboard.press('Enter');
+check('opening dialogue', await waitForScene('DialogueScene'));
+async function dismissDialogue() {
+  for (let i = 0; i < 80 && (await activeScene()).includes('DialogueScene'); i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(60);
+  }
+}
+await dismissDialogue();
+check('onboarding practice', await waitForScene('GameScene'));
+await page.keyboard.press('Tab');
 const inMatch = await waitForScene('GameScene');
-check('game scene after picking opponent 1', inMatch);
+check('game scene after onboarding skip', inMatch);
 await page.waitForTimeout(2500); // drop (1.3s) → live
 
 const match = await page.evaluate(() => {
@@ -70,8 +77,13 @@ console.log('match:', JSON.stringify(match));
 check('match is live', match.state === 'live');
 check('match is a campaign match', match.campaign === true);
 check('8 players on the ice', match.players === 8);
-check('opponent is Boardwalk Blitz', match.opponent === 'Boardwalk Blitz');
-check('all sprites loaded', match.sprites >= 16);
+const expectedOpponent = await page.evaluate(async () => {
+  const { resolveWorldZone } = await import('/src/core/worldState.ts');
+  const { teamById } = await import('/src/core/campaign.ts');
+  return teamById(resolveWorldZone('coastal').opponents[0]).name;
+});
+check('opponent matches the current Coastal roster', match.opponent === expectedOpponent);
+check('offline sprite fallback is exercised', match.sprites === 0);
 
 // 4. Play a couple of seconds with real inputs.
 await page.keyboard.down('ArrowRight');
@@ -127,10 +139,18 @@ check('no abandoned-match notice after a clean forfeit',
 
 // 9. Start a fresh run and reload MID-MATCH: the unfinished match is counted as
 //    a forfeit and the title shows the abandoned-match notice.
-await page.keyboard.press('Enter'); // NEW RUN
-check('opponent select (second run)', await waitForScene('OpponentSelectScene'));
-await page.waitForTimeout(300);
+await page.keyboard.press('Enter'); // CONTINUE into the next year's opening.
+await page.waitForTimeout(200);
+await dismissDialogue();
+check('zone map (second year)', await waitForScene('ZoneSelectScene'));
 await page.keyboard.press('Digit1');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(200);
+await dismissDialogue();
+check('opponent select (second year)', await waitForScene('OpponentSelectScene'));
+await page.keyboard.press('Digit1');
+await page.waitForTimeout(200);
+await dismissDialogue();
 check('second match started', await waitForScene('GameScene'));
 let live = false;
 for (let i = 0; i < 40; i++) {
@@ -159,7 +179,7 @@ console.log('saved run after mid-match reload:', JSON.stringify(savedMid));
 check('mid-match reload saved as forfeited + complete',
   savedMid?.gameOver === true && savedMid.inProgress === false);
 
-const filtered = errors.filter((e) => !e.includes('404') && !e.includes('favicon'));
+const filtered = errors.filter((e) => !e.includes('ERR_FAILED') && !e.includes('favicon'));
 console.log('errors:', filtered.length ? '\n' + filtered.join('\n---\n') : 'none');
 await browser.close();
 process.exit(failed || filtered.length > 0 ? 1 : 0);

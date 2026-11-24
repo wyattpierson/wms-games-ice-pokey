@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 
 /**
  * Phaser 3.90 does NOT automatically invoke a `shutdown()` method defined on a
@@ -7,11 +7,10 @@ import Phaser from 'phaser';
  * event so window-level key listeners and other non-Phaser resources are reliably
  * released when the scene stops.
  *
- * Call from create(). Safe to call every time: it re-arms itself after each stop.
+ * Call from create(). Register once per create(); the listener is consumed at shutdown.
  */
 export function wireShutdown(scene: Phaser.Scene): void {
   scene.events.once('shutdown', () => {
     (scene as Phaser.Scene & { shutdown?: () => void }).shutdown?.();
-    wireShutdown(scene);
   });
 }
