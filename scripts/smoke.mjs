@@ -60,7 +60,21 @@ check('onboarding practice', await waitForScene('GameScene'));
 await page.keyboard.press('Tab');
 const inMatch = await waitForScene('GameScene');
 check('game scene after onboarding skip', inMatch);
-await page.waitForTimeout(2500); // drop (1.3s) → live
+
+// The onboarding flow reuses GameScene for its practice rink before starting the
+// campaign match. Wait for the match state itself instead of assuming the scene
+// transition and its drop timer both started within a fixed wall-clock delay.
+async function waitForLiveMatch(ms = 10000) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    const state = await page.evaluate(() => window.__game?.scene.getScene('GameScene')?.state);
+    if (state === 'live') return true;
+    await page.waitForTimeout(100);
+  }
+  return false;
+}
+const liveMatch = await waitForLiveMatch();
+check('match reached live after onboarding skip', liveMatch);
 
 const match = await page.evaluate(() => {
   const g = window.__game;
