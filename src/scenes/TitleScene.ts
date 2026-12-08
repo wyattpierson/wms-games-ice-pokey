@@ -8,6 +8,8 @@ import { getRun, hasSavedRun, resetRun, setRun, takeNotice } from '../state/runS
 import { Menu, MenuButton } from '../ui/menu';
 import { FILL, FONT, THEME, hex } from '../ui/theme';
 import { wireShutdown } from '../ui/sceneLifecycle';
+import { moveSchemeLabel, primaryKeyLabel, shootKeysLabel, verticalAimLabel } from '../core/controlsConfig';
+import { getControlBindings } from '../state/controlsStore';
 import { addRun, beginNewYear, getMeta, type StarterId } from '../state/metaStore';
 import { yearEndReflection, yearOpening } from '../config/story';
 import { STARTER_EVOLUTIONS } from '../config/progression';
@@ -21,23 +23,35 @@ import { addTrophy } from '../ui/trophy';
 
 const TEAM_PARAM = 'team';
 
-const HELP_LINES = [
-  ['MOVE', 'ARROWS / WASD'],
-  ['PASS · SWITCH', 'SPACE'],
-  ['SHOOT', 'HOLD SHIFT — aim UP/DOWN, release when the gold ring pulses'],
-  ['SKILL MOVES', 'E SPIN · F DEKE: fake low, cut high'],
-  ['PARRY', "defending: match the ATTACKER'S key when its ring pulses, from in front"],
-  ['CHECK', 'SHIFT defending: bumps a walker; BEFORE a juke = a wall'],
-  ['PRESSURE', 'a defender on you strips the puck: pass, shoot or juke'],
-  ['GOALIE', 'juke near the net: if it bites, shoot the OPEN side'],
-  ['ONE-TIMER', 'press SHIFT as a pass arrives; UP/DOWN chooses the corner'],
-  ['PAUSE', 'ESC'],
-  ['', ''],
-  ['RULES', 'first to 3 goals wins'],
-  ['WIN', 'poach 1 player from the beaten team (swap: take 1, drop 1)'],
-  ['LOSE', 'the run ends; Max Revive grants one rematch per run'],
-  ['GOAL', 'recruit partners, clear island bosses, and climb the Battle Tower'],
-];
+function buildHelpLines(): [string, string][] {
+  const b = getControlBindings();
+  const move = moveSchemeLabel(b);
+  const aim = verticalAimLabel(b);
+  const pass = primaryKeyLabel(b, 'pass');
+  const bank = primaryKeyLabel(b, 'bankPass');
+  const shoot = primaryKeyLabel(b, 'shoot');
+  const shootAll = shootKeysLabel(b);
+  const spin = primaryKeyLabel(b, 'spin');
+  const deke = primaryKeyLabel(b, 'deke');
+  const mega = primaryKeyLabel(b, 'mega');
+  return [
+    ['MOVE', move],
+    ['PASS · SWITCH', `${pass} pass/switch · ${bank} bank pass`],
+    ['SHOOT', `HOLD ${shootAll} — aim ${aim}, release when the gold ring pulses`],
+    ['SKILL MOVES', `${spin} SPIN · ${deke} DEKE: fake low, cut high`],
+    ['PARRY', "defending: match the ATTACKER'S key when its ring pulses, from in front"],
+    ['CHECK', `${shoot} defending: bumps a walker; BEFORE a juke = a wall`],
+    ['PRESSURE', 'a defender on you strips the puck: pass, shoot or juke'],
+    ['GOALIE', 'juke near the net: if it bites, shoot the OPEN side'],
+    ['ONE-TIMER', `press ${shoot} as a pass arrives; ${aim} chooses the corner`],
+    ['MEGA · PAUSE', `${mega} Mega Evolve (if unlocked) · ESC pause`],
+    ['', ''],
+    ['RULES', 'first to 3 goals wins'],
+    ['WIN', 'poach 1 player from the beaten team (swap: take 1, drop 1)'],
+    ['LOSE', 'the run ends; Max Revive grants one rematch per run'],
+    ['GOAL', 'recruit partners, clear island bosses, and climb the Battle Tower'],
+  ];
+}
 
 export class TitleScene extends Phaser.Scene {
   private menu!: Menu;
@@ -124,26 +138,31 @@ export class TitleScene extends Phaser.Scene {
       },
     });
     primaryPlate.setInteractive({ useHandCursor: true }).on('pointerdown', () => primaryBtn.onSelect?.());
-    const howBtn = new MenuButton(this, 890, 228, 'TRAINING RINK', {
+    const howBtn = new MenuButton(this, 890, 222, 'TRAINING RINK', {
       size: 20,
       onSelect: () => this.scene.start('TrainingMenuScene'),
     });
-    const statsBtn = new MenuButton(this, 890, 280, 'STATS GUIDE' , {
+    const controlsBtn = new MenuButton(this, 890, 268, 'CONTROLS', {
+      size: 20,
+      color: THEME.BLUE,
+      onSelect: () => this.scene.start('ControlsScene', { returnTo: 'TitleScene' }),
+    });
+    const statsBtn = new MenuButton(this, 890, 314, 'STATS GUIDE' , {
       size: 20,
       color: THEME.BLUE,
       onSelect: () => this.scene.start('StatsGuideScene', { returnTo: 'TitleScene' }),
     });
-    const labBtn = new MenuButton(this, 890, 332, 'BALANCE LAB', {
+    const labBtn = new MenuButton(this, 890, 360, 'BALANCE LAB', {
       size: 20,
       color: THEME.GOLD,
       onSelect: () => this.scene.start('BalanceLabScene'),
     });
-    const careerStatsBtn = new MenuButton(this, 890, 384, 'CAREER STATS', {
+    const careerStatsBtn = new MenuButton(this, 890, 406, 'CAREER STATS', {
       size: 20,
       color: THEME.BLUE,
       onSelect: () => this.scene.start('CareerStatsScene', { returnTo: 'TitleScene' }),
     });
-    const shopBtn = new MenuButton(this, 890, 436, 'POKÉ MART', {
+    const shopBtn = new MenuButton(this, 890, 452, 'POKÉ MART', {
       size: 20,
       color: THEME.GOLD,
       onSelect: () => this.scene.start('StoreScene', { returnTo: 'TitleScene' }),
@@ -155,7 +174,7 @@ export class TitleScene extends Phaser.Scene {
       size: 20, color: THEME.GOLD, onSelect: () => this.scene.start('AchievementsScene'),
     });
     this.add.text(368, 584, `${earnedCount} / ${ACHIEVEMENTS.length} TROPHIES · YOURS FOREVER`, { fontFamily: FONT, fontSize: '11px', color: hex(THEME.DIM) }).setOrigin(.5);
-    const buttons: MenuButton[] = [primaryBtn, howBtn, statsBtn, labBtn, careerStatsBtn, shopBtn, achievementsBtn];
+    const buttons: MenuButton[] = [primaryBtn, howBtn, controlsBtn, statsBtn, labBtn, careerStatsBtn, shopBtn, achievementsBtn];
     if (hasPlayed) {
       buttons.push(new MenuButton(this, 890, 546, 'WIPE ALL DATA', {
         color: THEME.RED,
@@ -242,7 +261,7 @@ export class TitleScene extends Phaser.Scene {
         .text(W / 2, H / 2 - ph / 2 + 44, 'HOW TO PLAY', { fontFamily: FONT, fontSize: '26px', color: hex(THEME.GOLD) })
         .setOrigin(0.5),
     );
-    HELP_LINES.forEach(([k, val], i) => {
+    buildHelpLines().forEach(([k, val], i) => {
       const y = H / 2 - ph / 2 + 86 + i * 27;
       c.add(this.add.text(W / 2 - pw / 2 + 32, y, k, { fontFamily: FONT, fontSize: '12px', color: hex(THEME.GOLD), fontStyle: 'bold' }).setOrigin(0, .5));
       c.add(

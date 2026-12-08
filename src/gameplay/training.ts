@@ -1,9 +1,11 @@
 import type Phaser from 'phaser';
-import { DRILLS, INTRO_DRILLS, type PracticeConfig } from '../config/training';
+import { DRILLS, INTRO_DRILLS, formatDrillText, type PracticeConfig } from '../config/training';
 import { CENTER_X, CENTER_Y, GOAL_TOP, ICE_X, RINK_W } from '../config/rink';
 import { PERFECT_SHOT_CHARGE } from '../config/gameplay';
+import { primaryKeyLabel } from '../core/controlsConfig';
 import { perfectWindowHold } from '../core/shot';
 import { dist, norm, sub, v } from '../core/vec2';
+import { getControlBindings } from '../state/controlsStore';
 import { setStoryFlag } from '../state/metaStore';
 import { FILL, FONT, THEME, hex } from '../ui/theme';
 import type { Player } from './entities/Player';
@@ -52,7 +54,8 @@ export class TrainingSession {
 
   constructor(scene: Phaser.Scene, readonly config: PracticeConfig, private world: TrainingWorld) {
     this.definition = DRILLS.find(d => d.id === config.drill)!;
-    const { name, objective, controls } = this.definition;
+    const { name } = this.definition;
+    const { objective, controls } = formatDrillText(config.drill, getControlBindings());
     scene.add.text(CENTER_X, 18, `TRAINING RINK  /  ${name.toUpperCase()}`, {
       fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: hex(THEME.GOLD),
     }).setOrigin(.5).setDepth(100);
@@ -136,15 +139,22 @@ export class TrainingSession {
     this.draw();
   }
   private roundHint(): string {
+    const b = getControlBindings();
+    const pass = primaryKeyLabel(b, 'pass');
+    const shoot = primaryKeyLabel(b, 'shoot');
+    const spin = primaryKeyLabel(b, 'spin');
+    const deke = primaryKeyLabel(b, 'deke');
+    const up = primaryKeyLabel(b, 'up');
+    const down = primaryKeyLabel(b, 'down');
     switch (this.config.drill) {
       case 'skate': return 'Follow the gold gate. The gold arrow marks the Pokémon you control.';
-      case 'pass': return 'SPACE passes to the partner along the dashed lane. Turn toward them to pass back.';
-      case 'shoot': return this.progress === 0 ? 'Aim UP while charging, then release into the TOP target.' : 'Now aim DOWN while charging, then release into the BOTTOM target.';
-      case 'timing': return 'The gold ring at the net shows the release window. Release SHIFT when it pulses.';
-      case 'pressure': return this.progress === 0 ? 'Wait for the orange pressure ring, then SPACE to the open partner.' : 'Wait for pressure, then E SPIN or F DEKE to escape with the puck.';
-      case 'check': return 'Let the carrier approach. SHIFT plants your check; a check bumps but does not steal.';
-      case 'parry': return this.progress === 0 ? 'Watch the orange SPIN badge. Press E when the ring pulses.' : 'Now watch the yellow DEKE badge. Press F when the diamond pulses.';
-      case 'one-timer': return 'Your partner feeds you a pass. Press SHIFT just before the puck reaches your stick.';
+      case 'pass': return `${pass} passes to the partner along the dashed lane. Turn toward them to pass back.`;
+      case 'shoot': return this.progress === 0 ? `Aim ${up} while charging, then release into the TOP target.` : `Now aim ${down} while charging, then release into the BOTTOM target.`;
+      case 'timing': return `The gold ring at the net shows the release window. Release ${shoot} when it pulses.`;
+      case 'pressure': return this.progress === 0 ? `Wait for the orange pressure ring, then ${pass} to the open partner.` : `Wait for pressure, then ${spin} SPIN or ${deke} DEKE to escape with the puck.`;
+      case 'check': return `Let the carrier approach. ${shoot} plants your check; a check bumps but does not steal.`;
+      case 'parry': return this.progress === 0 ? `Watch the orange SPIN badge. Press ${spin} when the ring pulses.` : `Now watch the yellow DEKE badge. Press ${deke} when the diamond pulses.`;
+      case 'one-timer': return `Your partner feeds you a pass. Press ${shoot} just before the puck reaches your stick.`;
     }
   }
 
@@ -176,13 +186,15 @@ export class TrainingSession {
     }
     this.elapsed += dt;
     if (this.config.drill === 'one-timer' && !this.fed) {
-      this.note.setText(`Pass arriving in ${Math.max(1, Math.ceil(2 - this.elapsed))}… get ready for SHIFT.`);
-      if (this.elapsed >= 2) { this.fed = true; this.world.pass(this.world.players[1], this.world.players[0]); this.note.setText('Watch the cyan ring—press SHIFT as it closes!'); }
+      const shoot = primaryKeyLabel(getControlBindings(), 'shoot');
+      this.note.setText(`Pass arriving in ${Math.max(1, Math.ceil(2 - this.elapsed))}… get ready for ${shoot}.`);
+      if (this.elapsed >= 2) { this.fed = true; this.world.pass(this.world.players[1], this.world.players[0]); this.note.setText(`Watch the cyan ring—press ${shoot} as it closes!`); }
     }
   }
   after(): void {
     if (this.blocked || this.resetIn > 0) { this.draw(); return; }
     const a = this.world.players[0];
+    const shoot = primaryKeyLabel(getControlBindings(), 'shoot');
     if (this.config.drill === 'skate' && dist(a.pos, this.gates[this.progress]) < 35) {
       this.progress++;
       this.status.setText(`${this.progress} / ${this.definition.target} gates`);
@@ -190,42 +202,45 @@ export class TrainingSession {
       else this.note.setText('Good turn! Follow the next gold gate.');
     }
     if (this.config.drill === 'pressure' && a.pressure > .12) this.underPressure = true;
-    if (this.config.drill === 'check' && this.world.players[4].pos.x < a.pos.x - 75) this.retry('The carrier got past. Plant SHIFT just before contact.');
+    if (this.config.drill === 'check' && this.world.players[4].pos.x < a.pos.x - 75) this.retry(`The carrier got past. Plant ${shoot} just before contact.`);
     if (this.config.drill === 'parry' && this.startedMove && !this.world.players[4].move && this.world.puck.carriedBy !== a) this.retry('The juke got through. Match the badge key when its ring pulses.');
     if (this.flightAt !== null && this.world.puck.state === 'loose' && this.elapsed - this.flightAt > 4) {
       this.retry('Puck reset. ' + this.roundHint());
     }
     if (this.config.drill === 'one-timer' && a.carrying && a.receivedByPass && a.sinceReceive > .6) {
-      this.retry('The pass settled. Press SHIFT as the cyan ring closes, just before the catch.');
+      this.retry(`The pass settled. Press ${shoot} as the cyan ring closes, just before the catch.`);
     }
     this.draw();
   }
   event(event: TrainingEvent): void {
     if (this.blocked || this.resetIn > 0) return;
     const own = event.actor?.team === 0;
+    const b = getControlBindings();
+    const shoot = primaryKeyLabel(b, 'shoot');
+    const aim = `${primaryKeyLabel(b, 'up')} / ${primaryKeyLabel(b, 'down')}`;
     switch (event.kind) {
       case 'catch':
         this.flightAt = null;
         if (own && this.config.drill === 'pass') this.success('Clean catch! Control now follows the receiver.', false);
         if (own && this.config.drill === 'pressure' && this.progress === 0 && this.underPressure) this.success('You passed out of pressure. Now try a juke.');
-        if (own && this.config.drill === 'one-timer') this.note.setText('Catch made! SHIFT immediately can still one-time it.');
+        if (own && this.config.drill === 'one-timer') this.note.setText(`Catch made! ${shoot} immediately can still one-time it.`);
         break;
       case 'shot':
         this.flightAt = this.elapsed;
         if (!own) break;
         if (this.config.drill === 'timing') {
           if ((event.charge ?? 0) >= PERFECT_SHOT_CHARGE) this.success('Perfect release! That timing adds shot power.');
-          else this.retry((event.hold ?? 0) < perfectWindowHold().open ? 'Too early. Let the gold ring fill before releasing SHIFT.' : 'Held too long. Release during the gold pulse.');
+          else this.retry((event.hold ?? 0) < perfectWindowHold().open ? `Too early. Let the gold ring fill before releasing ${shoot}.` : 'Held too long. Release during the gold pulse.');
         } else if (this.config.drill === 'one-timer') {
           if (event.quick) this.success('ONE-TIMER! An instant shot gives the goalie less time to read it.');
-          else this.retry('That was a charged shot. Press SHIFT as the cyan ring closes, before settling the puck.');
+          else this.retry(`That was a charged shot. Press ${shoot} as the cyan ring closes, before settling the puck.`);
         }
         break;
       case 'goal':
         if (this.config.drill === 'shoot') {
           const y = this.world.puck.pos.y;
           if ((this.progress === 0 && y < CENTER_Y - 14) || (this.progress === 1 && y > CENTER_Y + 14)) this.success('Corner hit!');
-          else this.retry('On net, but outside the target. Hold UP / DOWN while charging to move the aim marker.');
+          else this.retry(`On net, but outside the target. Hold ${aim} while charging to move the aim marker.`);
         } else this.retry('Puck reset. Try the lesson’s action.');
         break;
       case 'check': if (own && this.config.drill === 'check') this.success('Check landed! It adds pressure; it does not instantly steal.'); break;

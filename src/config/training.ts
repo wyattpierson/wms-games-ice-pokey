@@ -1,3 +1,6 @@
+import type { ControlBindings } from './bindings';
+import { moveSchemeLabel, primaryKeyLabel, verticalAimLabel } from '../core/controlsConfig';
+
 export const DRILLS = [
   { id: 'skate', name: 'Learn to Skate', objective: 'Skate through the three gates in order.', controls: 'ARROWS / WASD move. Release to glide; turn back for the next gate.', target: 3 },
   { id: 'pass', name: 'Pass and Move', objective: 'Complete three passes between your two partners.', controls: 'SPACE passes. Control follows the receiver. Aim toward your partner with the arrows.', target: 3 },
@@ -10,6 +13,33 @@ export const DRILLS = [
 ] as const;
 export type DrillId = typeof DRILLS[number]['id'];
 export interface PracticeConfig { drill: DrillId; onboarding?: boolean }
+
+export function formatDrillText(id: DrillId, bindings: ControlBindings): { objective: string; controls: string } {
+  const move = moveSchemeLabel(bindings);
+  const aim = verticalAimLabel(bindings);
+  const pass = primaryKeyLabel(bindings, 'pass');
+  const shoot = primaryKeyLabel(bindings, 'shoot');
+  const spin = primaryKeyLabel(bindings, 'spin');
+  const deke = primaryKeyLabel(bindings, 'deke');
+  switch (id) {
+    case 'skate':
+      return { objective: DRILLS[0].objective, controls: `${move} move. Release to glide; turn back for the next gate.` };
+    case 'pass':
+      return { objective: DRILLS[1].objective, controls: `${pass} passes. Control follows the receiver. Aim toward your partner with ${move}.` };
+    case 'shoot':
+      return { objective: DRILLS[2].objective, controls: `Hold ${shoot} to charge. ${aim} aims. Release ${shoot} to shoot.` };
+    case 'timing':
+      return { objective: DRILLS[3].objective, controls: `Hold ${shoot}. Release when the ring fills and pulses; holding too long loses power.` };
+    case 'pressure':
+      return { objective: DRILLS[4].objective, controls: `${pass} passes to safety. On the second attempt, ${spin} spins or ${deke} dekes out of pressure.` };
+    case 'check':
+      return { objective: DRILLS[5].objective, controls: `Without the puck, ${shoot} plants a check. Let the carrier enter your blue ring.` };
+    case 'parry':
+      return { objective: `Counter a Spin with ${spin}, then a Deke with ${deke}.`, controls: DRILLS[6].controls };
+    case 'one-timer':
+      return { objective: DRILLS[7].objective, controls: `Press ${shoot} as the cyan ring closes on you. ${aim} chooses the corner.` };
+  }
+}
 export const INTRO_DRILLS: readonly DrillId[] = ['skate', 'pass', 'shoot'];
 export const ONBOARDING = {
   introDone: 'tutorial-intro-complete',

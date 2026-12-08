@@ -261,7 +261,7 @@ describe('juke payoff for the player (the "moves felt bad" regression)', () => {
     const { s } = makeScene(0);
     const me = s.players[0];
     unfreeze(me, 300, 300); s.grantPuck(me);
-    H.keys.get('D').isDown = true;
+    H.keys.get('RIGHT').isDown = true;
     step(s, 40);
     if (move) {
       const k = H.keys.get(move === 'spin' ? 'E' : 'F'); k._just = true; k.isDown = true; step(s); k.isDown = false;
@@ -270,7 +270,7 @@ describe('juke payoff for the player (the "moves felt bad" regression)', () => {
     }
     const x0 = me.pos.x, y0 = me.pos.y;
     step(s, Math.round(windowSec * 60));
-    H.keys.get('D').isDown = false;
+    H.keys.get('RIGHT').isDown = false;
     return { dist: Math.hypot(me.pos.x - x0, me.pos.y - y0), dx: me.pos.x - x0, dy: me.pos.y - y0 };
   }
   it('Spin out-runs a plain sprint by a clear margin; Deke slides you ACROSS the ice instead (old impulse: ~+7px total)', () => {
@@ -287,13 +287,13 @@ describe('juke payoff for the player (the "moves felt bad" regression)', () => {
     const { s } = makeScene(0);
     const me = s.players[0];
     unfreeze(me, 300, 200); s.grantPuck(me);
-    H.keys.get('D').isDown = true; step(s, 20);
+    H.keys.get('RIGHT').isDown = true; step(s, 20);
     const k = H.keys.get('F'); k._just = true; k.isDown = true; step(s); k.isDown = false;
-    H.keys.get('D').isDown = false; H.keys.get('S').isDown = true; // swap direction mid-tell
+    H.keys.get('RIGHT').isDown = false; H.keys.get('DOWN').isDown = true; // swap direction mid-tell
     const y0 = me.pos.y;
     while (me.move && !me.moveResolved) step(s);
     step(s, 12);
-    H.keys.get('S').isDown = false;
+    H.keys.get('DOWN').isDown = false;
     expect(me.pos.y - y0).toBeGreaterThan(40);
   });
 });
@@ -328,6 +328,30 @@ describe('controls: arrows + left-hand E/F', () => {
     const { ACTION_KEYS } = await import('../config/bindings');
     expect(ACTION_KEYS.spin[0]).toBe('E');
     expect(ACTION_KEYS.deke[0]).toBe('F');
+  });
+  it('supports switching presets and custom bindings for movement, moves, and parry badges', async () => {
+    const controls = await import('../state/controlsStore');
+    try {
+      controls.applyControlPreset('oneHanded');
+      const { s, me } = offense();
+      const x0 = me.pos.x;
+      hold('D'); step(s, 20); hold('D', false);
+      expect(me.pos.x - x0).toBeGreaterThan(15);
+
+      controls.rebindControlSlot('spin', 'Z');
+      const custom = offense();
+      press('Z'); step(custom.s); release('Z');
+      expect(custom.me.move).toBe('spin');
+      expect(controls.getPrimaryKeyLabel('spin')).toBe('Z');
+      const ai = custom.s.players[4];
+      unfreeze(ai, 500, 300);
+      custom.s.grantPuck(ai);
+      ai.startMove('spin', 1);
+      step(custom.s, 2);
+      expect(ai.tellHint?.showKey).toBe(true);
+    } finally {
+      controls.resetControlsToDefault();
+    }
   });
 });
 

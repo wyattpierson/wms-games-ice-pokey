@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { ACTION_KEYS } from '../../config/bindings';
+import { getPrimaryKeyLabel } from '../../state/controlsStore';
 import {
   CARRY_SPEED_FACTOR, CHECK_SLOW, CHECK_MISS_RECOVERY, GOALIE_RADIUS, GOALIE_RESPECT_DECAY, HP_REGEN_RATE, MOVE_COOLDOWN,
   PARRY_CONE_HALF, PARRY_RANGE, PERFECT_SHOT_CHARGE, PLAYER_RADIUS, TUMBLE_TIME, WHIFF_TIME,
@@ -706,7 +706,7 @@ export class Player {
         inWindow,
         shape: this.move === 'spin' ? 'spin' : this.move === 'deke' ? 'diamond' : 'circle',
         badge: !hint ? 'none' : this.move === 'deke' ? 'diamond' : this.move === 'crossover' ? 'square' : 'circle',
-        label: hint?.showKey ? (ACTION_KEYS[this.move][0] ?? '').toUpperCase() : null,
+        label: hint?.showKey ? (this.move === 'crossover' ? 'L' : getPrimaryKeyLabel(this.move)).toUpperCase() : null,
         labelScale: 1,
         badgeY: -64,
       };

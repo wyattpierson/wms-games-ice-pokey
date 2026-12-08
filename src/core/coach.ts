@@ -1,3 +1,6 @@
+import { CONTROL_PRESETS, type ControlBindings } from '../config/bindings';
+import { moveSchemeLabel, primaryKeyLabel, verticalAimLabel } from './controlsConfig';
+
 export interface CoachContext {
   carrying: boolean;
   charging: boolean;
@@ -6,18 +9,28 @@ export interface CoachContext {
   enemyMove: 'spin' | 'deke' | null;
   closeCarrier: boolean;
 }
-const HINTS = {
-  move: 'ARROWS / WASD move · Follow the gold arrow above your Pokémon. Your goal is on the RIGHT.',
-  possession: 'SPACE passes to a partner. Control follows the pass—keep moving with the receiver.',
-  charge: 'UP / DOWN aims while charging. Release SHIFT when the goalie’s gold ring pulses.',
-  pressure: 'Pressure is building! SPACE passes to safety; E spins and F dekes away from defenders.',
-  defense: 'Without the puck, SPACE switches defenders. Follow the gold arrow to find your Pokémon.',
-  check: 'SHIFT plants a check. Meet the carrier in your blue ring to bump them and add pressure.',
-  spin: 'Incoming SPIN: stand in front and press E when the orange ring pulses.',
-  deke: 'Incoming DEKE: stand in front and press F when the yellow diamond pulses.',
-  receive: 'A pass is arriving! Press SHIFT as the cyan ring closes to fire an instant one-timer.',
-} as const;
-type HintId = keyof typeof HINTS;
+
+function buildHints(bindings: ControlBindings) {
+  const move = moveSchemeLabel(bindings);
+  const aim = verticalAimLabel(bindings);
+  const pass = primaryKeyLabel(bindings, 'pass');
+  const shoot = primaryKeyLabel(bindings, 'shoot');
+  const spin = primaryKeyLabel(bindings, 'spin');
+  const deke = primaryKeyLabel(bindings, 'deke');
+  return {
+    move: `${move} move · Follow the gold arrow above your Pokémon. Your goal is on the RIGHT.`,
+    possession: `${pass} passes to a partner. Control follows the pass—keep moving with the receiver.`,
+    charge: `${aim} aims while charging. Release ${shoot} when the goalie’s gold ring pulses.`,
+    pressure: `Pressure is building! ${pass} passes to safety; ${spin} spins and ${deke} dekes away from defenders.`,
+    defense: `Without the puck, ${pass} switches defenders. Follow the gold arrow to find your Pokémon.`,
+    check: `${shoot} plants a check. Meet the carrier in your blue ring to bump them and add pressure.`,
+    spin: `Incoming SPIN: stand in front and press ${spin} when the orange ring pulses.`,
+    deke: `Incoming DEKE: stand in front and press ${deke} when the yellow diamond pulses.`,
+    receive: `A pass is arriving! Press ${shoot} as the cyan ring closes to fire an instant one-timer.`,
+  } as const;
+}
+
+type HintId = keyof ReturnType<typeof buildHints>;
 export interface CoachHint { id: HintId; text: string }
 
 /** Read-only coaching: never consumes gameplay inputs or changes the simulation. */
@@ -27,8 +40,14 @@ export class ContextCoach {
   private nextAt = 0;
   private until = 0;
   private current: CoachHint | null = null;
-  constructor(seen: readonly string[] = [], private readonly onShown: (id: string) => void = () => {}) {
+  private hints: ReturnType<typeof buildHints>;
+  constructor(
+    seen: readonly string[] = [],
+    private readonly onShown: (id: string) => void = () => {},
+    bindings: ControlBindings = CONTROL_PRESETS.arrows.bindings,
+  ) {
     this.seen = new Set(seen);
+    this.hints = buildHints(bindings);
   }
   private relevant(id: HintId, c: CoachContext): boolean {
     switch (id) {
@@ -51,7 +70,7 @@ export class ContextCoach {
     const id = immediate ?? (!this.current && this.elapsed >= this.nextAt
       ? candidates.find(id => !this.seen.has(id) && this.relevant(id, c)) : undefined);
     if (id) {
-      this.current = { id, text: HINTS[id] };
+      this.current = { id, text: this.hints[id] };
       this.seen.add(id);
       this.onShown(id);
       this.until = this.elapsed + 6;

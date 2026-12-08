@@ -44,6 +44,8 @@ import { getMeta, type StarterId } from '../state/metaStore';
 import { isStarterAtFinalEvolution, MEGA_STARTER_FORMS } from '../core/permanentItems';
 import type { BalanceMatchSummary } from '../core/balanceLab';
 import { ContextCoach } from '../core/coach';
+import { moveSchemeLabel, primaryKeyLabel } from '../core/controlsConfig';
+import { getControlBindings } from '../state/controlsStore';
 import { ONBOARDING, INTRO_DRILLS, type PracticeConfig } from '../config/training';
 import { setStoryFlag } from '../state/metaStore';
 import { TrainingSession } from '../gameplay/training';
@@ -221,17 +223,25 @@ export class GameScene extends Phaser.Scene {
       .text(CENTER_X, CENTER_Y + 64, '', { fontFamily: 'monospace', fontSize: '16px', color: '#8b98ab' })
       .setOrigin(0.5)
       .setAlpha(0);
+    const activeBindings = getControlBindings();
+    const megaKey = primaryKeyLabel(activeBindings, 'mega');
     if (this.canMegaEvolve()) {
       const bg = this.add.rectangle(GAME_WIDTH - 120, 39, 220, 32, 0x0b1c2b, 0.96)
         .setStrokeStyle(2, 0xffd166).setInteractive({ useHandCursor: true }).setDepth(40);
-      const label = this.add.text(GAME_WIDTH - 120, 39, 'MEGA EVOLVE  [M]', { fontFamily: 'monospace', fontSize: '13px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(.5).setDepth(41);
+      const label = this.add.text(GAME_WIDTH - 120, 39, `MEGA EVOLVE  [${megaKey}]`, { fontFamily: 'monospace', fontSize: '13px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(.5).setDepth(41);
       bg.on('pointerdown', () => this.activateMegaEvolution());
       label.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.activateMegaEvolution());
       this.megaHud = { bg, label };
     }
+    const moveLabel = moveSchemeLabel(activeBindings);
+    const passKey = primaryKeyLabel(activeBindings, 'pass');
+    const bankKey = primaryKeyLabel(activeBindings, 'bankPass');
+    const shootKey = primaryKeyLabel(activeBindings, 'shoot');
+    const spinKey = primaryKeyLabel(activeBindings, 'spin');
+    const dekeKey = primaryKeyLabel(activeBindings, 'deke');
     this.footer = this.add
       .text(CENTER_X, GAME_HEIGHT - 12,
-        'Arrows move · SPACE pass / switch · B bank pass (TM U-turn) · SHIFT shoot / check · E / F juke / counter · ' +
+        `${moveLabel} move · ${passKey} pass / switch · ${bankKey} bank · ${shootKey} shoot / check · ${spinKey} / ${dekeKey} juke / counter · ` +
           (this.campaign ? 'ESC pause' : this.testMode ? 'ENTER results / retry' : 'R restart'),
         {
           fontFamily: 'monospace',
@@ -256,10 +266,6 @@ export class GameScene extends Phaser.Scene {
     // ESC toggles the pause overlay. This handler is the ONLY place that binds ESC
     // for pausing — the overlay and any open ConfirmDialog must not also bind ESC,
     // or two listeners would fire in one dispatch and cancel each other.
-    this.input.keyboard!.on('keydown-M', () => {
-      if (this.pauseOverlay?.visible || this.state === 'over') return;
-      this.activateMegaEvolution();
-    });
     this.input.keyboard!.on('keydown-ESC', () => {
       if ((!this.campaign && !this.testMode) || this.state === 'over' || !this.pauseOverlay) return;
       if (this.pauseOverlay.dialogOpen) return; // dialog owns ESC (it cancels)
@@ -316,7 +322,7 @@ export class GameScene extends Phaser.Scene {
       if (meta.seasonYear === 1 && meta.totalRuns <= 1 && meta.totalMatches === 0
         && meta.flags.includes(ONBOARDING.firstMatchStarted) && !meta.flags.includes(ONBOARDING.firstMatchDone)
         && !meta.flags.includes(ONBOARDING.hintsOff)) {
-        this.coach = new ContextCoach(meta.flags.filter(f => f.startsWith('tutorial-hint-')).map(f => f.slice(14)), id => setStoryFlag(`tutorial-hint-${id}`));
+        this.coach = new ContextCoach(meta.flags.filter(f => f.startsWith('tutorial-hint-')).map(f => f.slice(14)), id => setStoryFlag(`tutorial-hint-${id}`), activeBindings);
         this.coachPanel = this.add.rectangle(CENTER_X, GAME_HEIGHT - 31, GAME_WIDTH - 30, 48, 0x0e1d2d, 1).setStrokeStyle(1, 0x75bde0).setDepth(100);
         this.coachText = this.add.text(CENTER_X, GAME_HEIGHT - 32, '', { fontFamily: 'monospace', fontSize: '12px', color: '#f4f1de', align: 'center', wordWrap: { width: GAME_WIDTH - 90 } }).setOrigin(.5).setDepth(101);
         this.coachPanel.setVisible(false);
@@ -398,6 +404,7 @@ export class GameScene extends Phaser.Scene {
 
   private updateLive(time: number, dt: number): void {
     this.clock += dt;
+    if (this.controls.justPressed('mega')) this.activateMegaEvolution();
     // 1. Who does the user control: the carrier on offense; on defense keep the
     //    current living skater until SPACE explicitly cycles defenders. Only choose
     //    the nearest skater automatically when there is no valid current defender.

@@ -8,6 +8,8 @@ import { getMeta } from '../state/metaStore';
 import { getRun } from '../state/runStore';
 import { getCareerStats } from '../state/careerStatsStore';
 import { overall } from '../core/poach';
+import { moveSchemeLabel, primaryKeyLabel, shootKeysLabel, verticalAimLabel } from '../core/controlsConfig';
+import { getControlBindings } from '../state/controlsStore';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Menu, MenuButton } from './menu';
 import { FILL, FONT, THEME, hex } from './theme';
@@ -72,13 +74,19 @@ export class PauseOverlay {
       scene.add.text(W/2,126,'CONTROLS',{fontFamily:FONT,fontSize:'32px',color:hex(THEME.BLUE),fontStyle:'bold'}).setOrigin(.5),
       scene.add.text(W/2,160,'Same controls on offense and defense; the situation changes the action.',{fontFamily:FONT,fontSize:'13px',color:hex(THEME.DIM),align:'center'}).setOrigin(.5),
     ];
+    const bindings = getControlBindings();
+    const passKey = primaryKeyLabel(bindings, 'pass');
+    const bankKey = primaryKeyLabel(bindings, 'bankPass');
+    const spinKey = primaryKeyLabel(bindings, 'spin');
+    const dekeKey = primaryKeyLabel(bindings, 'deke');
+    const megaKey = primaryKeyLabel(bindings, 'mega');
     const controlsRows: string[][] = [
-      ['WASD / ARROW KEYS','Move your skater'],
-      ['SPACE / B','Space: pass / switch · B: bank pass (TM U-turn), Up/Down: board'],
-      ['SHIFT or ENTER','Hold to charge and release to shoot · check on defense'],
-      ['E','Spin juke on offense · parry / counter on defense'],
-      ['F','Deke on offense · parry / counter on defense'],
-      ['M', campaignMode ? 'Mega Evolve fully evolved starter (if unlocked)' : this.testItemIds.includes(ITEM_IDS.megaEvolution) ? 'Test Mega Band: activate once until next goal.' : 'Mega Band is not enabled for this test.'],
+      [moveSchemeLabel(bindings),'Move your skater'],
+      [`${passKey} / ${bankKey}`,`${passKey}: pass / switch · ${bankKey}: bank pass (TM U-turn), ${verticalAimLabel(bindings)}: board`],
+      [shootKeysLabel(bindings),'Hold to charge and release to shoot · check on defense'],
+      [spinKey,'Spin juke on offense · parry / counter on defense'],
+      [dekeKey,'Deke on offense · parry / counter on defense'],
+      [megaKey, campaignMode ? 'Mega Evolve fully evolved starter (if unlocked)' : this.testItemIds.includes(ITEM_IDS.megaEvolution) ? 'Test Mega Band: activate once until next goal.' : 'Mega Band is not enabled for this test.'],
     ];
     const superShotEnabled = campaignMode ? getMeta().unlocked.includes(ITEM_IDS.superShot) : this.testItemIds.includes(ITEM_IDS.superShot);
     if (superShotEnabled) controlsRows.push(['SUPER SHOT','Release inside the short gold window within the goalie flash.']);
@@ -138,7 +146,7 @@ export class PauseOverlay {
     teamParts.push(scene.add.text(644,406,campaignMode ? 'UNLOCKED POKÉ MART ITEMS' : 'ACTIVE BALANCE LAB ITEMS',{fontFamily:FONT,fontSize:'10px',color:hex(THEME.BLUE),fontStyle:'bold'}));
     const owned = SHOP_OFFERS.filter(o => campaignMode ? meta.unlocked.includes(o.unlock || o.id) : this.testItemIds.includes(o.unlock || o.id));
     teamParts.push(scene.add.text(644,430,owned.length?owned.map(o=>o.name).join('  ·  '):(campaignMode?'No shop items unlocked yet.':'No test items enabled.'),{fontFamily:FONT,fontSize:'10px',color:hex(THEME.WHITE),wordWrap:{width:395},lineSpacing:3}));
-    teamParts.push(scene.add.text(644,478,campaignMode ? 'Permanent items are active in campaign matches. Mega Evolution is available with M when unlocked and your starter is fully evolved.' : 'These item toggles are temporary for this Balance Lab match only; they do not change your saved unlocks.',{fontFamily:FONT,fontSize:'9px',color:hex(THEME.DIM),wordWrap:{width:395}}));
+    teamParts.push(scene.add.text(644,478,campaignMode ? `Permanent items are active in campaign matches. Mega Evolution is available with ${megaKey} when unlocked and your starter is fully evolved.` : 'These item toggles are temporary for this Balance Lab match only; they do not change your saved unlocks.',{fontFamily:FONT,fontSize:'9px',color:hex(THEME.DIM),wordWrap:{width:395}}));
     const teamBack = new MenuButton(scene,W/2,578,'BACK TO PAUSE MENU',{color:THEME.GOLD,size:19,onSelect:()=>this.showPage('menu')});
     teamParts.push(teamBack);
     this.teamGroup = scene.add.container(0,0,teamParts).setDepth(5000).setVisible(false);

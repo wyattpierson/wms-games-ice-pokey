@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CONTROL_PRESETS } from '../config/bindings';
 import { ContextCoach, type CoachContext } from './coach';
 
 const context: CoachContext = { carrying: false, charging: false, pressure: 0, incomingPass: false, enemyMove: null, closeCarrier: false };
@@ -30,5 +31,11 @@ describe('first-match coach', () => {
     expect(coach.update({ ...context, incomingPass: true, closeCarrier: true }, .1)?.id).toBe('receive');
     expect(coach.update(context, .1)).toBeNull();
     expect(coach.update({ ...context, closeCarrier: true }, 10)?.id).toBe('check');
+  });
+  it('formats coaching hints using the active control preset', () => {
+    const coach = new ContextCoach(['move', 'defense'], () => {}, CONTROL_PRESETS.oneHanded.bindings);
+    expect(coach.update({ ...context, enemyMove: 'spin' }, .1)?.text).toContain('press Q');
+    expect(coach.update(context, .1)).toBeNull();
+    expect(coach.update({ ...context, enemyMove: 'deke' }, .1)?.text).toContain('press E');
   });
 });

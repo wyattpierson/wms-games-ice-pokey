@@ -18,6 +18,7 @@ import { BalanceLabScene } from './scenes/BalanceLabScene';
 import { StatsGuideScene } from './scenes/StatsGuideScene';
 import { CareerStatsScene } from './scenes/CareerStatsScene';
 import { TrainingMenuScene } from './scenes/TrainingMenuScene';
+import { ControlsScene } from './scenes/ControlsScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
 import { AchievementToastScene } from './scenes/AchievementToastScene';
 import { getMeta } from './state/metaStore';
@@ -102,6 +103,7 @@ const game = new Phaser.Game({
   scene: [
     Preloader,
     TitleScene,
+    ControlsScene,
     TrainingMenuScene,
     StatsGuideScene,
     CareerStatsScene,

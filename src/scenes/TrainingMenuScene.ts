@@ -42,15 +42,15 @@ export class TrainingMenuScene extends Phaser.Scene {
       panel.on('pointerdown', () => this.scene.start('GameScene', { practice: { drill: drill.id } }));
     });
     this.add.text(center, 574, 'Choose a lesson / press 1–8  ·  R retries any attempt  ·  ESC returns here', { fontFamily: FONT, fontSize: '12px', color: hex(THEME.DIM) }).setOrigin(.5);
-    const guide = this.add.text(330, 626, 'CONTROL GUIDE  [C]', { fontFamily: FONT, fontSize: '18px', color: hex(THEME.BLUE) }).setOrigin(.5).setInteractive({ useHandCursor: true });
-    guide.on('pointerdown', () => this.scene.start('TitleScene', { showHelp: true }));
+    const guide = this.add.text(330, 626, 'CONTROLS & PRESETS  [C]', { fontFamily: FONT, fontSize: '18px', color: hex(THEME.BLUE) }).setOrigin(.5).setInteractive({ useHandCursor: true });
+    guide.on('pointerdown', () => this.scene.start('ControlsScene', { returnTo: 'TrainingMenuScene' }));
     this.add.text(870, 626, 'BACK TO TITLE  [ESC]', { fontFamily: FONT, fontSize: '18px', color: hex(THEME.GOLD) }).setOrigin(.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('TitleScene'));
     this.onKey = e => {
       if (e.repeat) return;
       const digit = /^(Digit|Numpad)([1-8])$/.exec(e.code);
       if (digit) this.scene.start('GameScene', { practice: { drill: DRILLS[Number(digit[2]) - 1].id } });
       else if (e.code === 'Escape') this.scene.start('TitleScene');
-      else if (e.code === 'KeyC') this.scene.start('TitleScene', { showHelp: true });
+      else if (e.code === 'KeyC') this.scene.start('ControlsScene', { returnTo: 'TrainingMenuScene' });
     };
     window.addEventListener('keydown', this.onKey);
   }

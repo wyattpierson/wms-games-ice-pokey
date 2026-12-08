@@ -1,27 +1,35 @@
 import Phaser from 'phaser';
-import { ACTION_KEYS, MOVE_KEYS, type Action } from '../config/bindings';
+import type { Action, MoveDir } from '../config/bindings';
+import { getControlBindings } from '../state/controlsStore';
 import { norm, v, type Vec2 } from '../core/vec2';
 
-/** Reads the keyboard; all key names come from config/bindings.ts. */
+/** Reads the keyboard using the active bindings from controlsStore. */
 export class Controls {
-  private move: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key[]>;
-  private actions: Record<Action, Phaser.Input.Keyboard.Key[]>;
+  private move!: Record<MoveDir, Phaser.Input.Keyboard.Key[]>;
+  private actions!: Record<Action, Phaser.Input.Keyboard.Key[]>;
 
-  constructor(scene: Phaser.Scene) {
-    const kb = scene.input.keyboard!;
+  constructor(private scene: Phaser.Scene) {
+    this.reload();
+  }
+
+  /** Build Phaser Key objects from the current control profile. */
+  reload(): void {
+    const kb = this.scene.input.keyboard!;
+    const { move, actions } = getControlBindings();
     this.move = {
-      up: MOVE_KEYS.up.map((c) => kb.addKey(c)),
-      down: MOVE_KEYS.down.map((c) => kb.addKey(c)),
-      left: MOVE_KEYS.left.map((c) => kb.addKey(c)),
-      right: MOVE_KEYS.right.map((c) => kb.addKey(c)),
+      up: move.up.map((c) => kb.addKey(c)),
+      down: move.down.map((c) => kb.addKey(c)),
+      left: move.left.map((c) => kb.addKey(c)),
+      right: move.right.map((c) => kb.addKey(c)),
     };
     this.actions = {
-      bankPass: ACTION_KEYS.bankPass.map((c) => kb.addKey(c)),
-      pass: ACTION_KEYS.pass.map((c) => kb.addKey(c)),
-      shoot: ACTION_KEYS.shoot.map((c) => kb.addKey(c)),
-      spin: ACTION_KEYS.spin.map((c) => kb.addKey(c)),
-      crossover: ACTION_KEYS.crossover.map((c) => kb.addKey(c)),
-      deke: ACTION_KEYS.deke.map((c) => kb.addKey(c)),
+      bankPass: actions.bankPass.map((c) => kb.addKey(c)),
+      pass: actions.pass.map((c) => kb.addKey(c)),
+      shoot: actions.shoot.map((c) => kb.addKey(c)),
+      spin: actions.spin.map((c) => kb.addKey(c)),
+      crossover: actions.crossover.map((c) => kb.addKey(c)),
+      deke: actions.deke.map((c) => kb.addKey(c)),
+      mega: actions.mega.map((c) => kb.addKey(c)),
     };
   }
 
